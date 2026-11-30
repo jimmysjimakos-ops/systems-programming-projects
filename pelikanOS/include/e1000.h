@@ -33,5 +33,6 @@ typedef struct {
 void e1000_init(void);
 void e1000_send(const uint8_t *data, uint16_t len);
 uint16_t e1000_receive(uint8_t *out);
+void e1000_get_mac(uint8_t *buf);
 
 #endif

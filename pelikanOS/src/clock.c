@@ -1,4 +1,6 @@
 #include "clock.h"
+#include "vga.h"
+#include "itoa.h"
 
 void clock_thread(void){
     asm volatile("sti");

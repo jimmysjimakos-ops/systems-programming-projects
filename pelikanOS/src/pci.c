@@ -2,6 +2,7 @@
 #include "io.h"
 #include "vga.h"
 #include "itoa.h"
+#include "vmm.h"
 
 /*
 bit 31     : enable (must be 1)

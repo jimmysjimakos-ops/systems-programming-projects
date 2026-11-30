@@ -5,6 +5,7 @@
 #include "vga.h"
 #include "string.h"
 #include "io.h"
+#include "itoa.h"
 
 static int num_of_tasks;
 static task_t *last_inserted;

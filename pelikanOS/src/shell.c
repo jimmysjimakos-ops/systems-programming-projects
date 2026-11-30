@@ -6,6 +6,7 @@
 #include "pmm.h"
 #include "io.h"
 #include "pci.h"
+#include "e1000.h"
 
 typedef struct command{
     char *name;
@@ -50,6 +51,7 @@ static void cmd_mem(void);
 static void cmd_spawn(void);
 static void cmd_kill(void);
 static void cmd_lspci(void);
+static void cmd_arptest(void);
 
 static command_t commands[] = {
     {"help" , cmd_help},
@@ -58,7 +60,8 @@ static command_t commands[] = {
     {"mem"  , cmd_mem},
     {"spawn", cmd_spawn},
     {"kill", cmd_kill},
-    {"lspci", cmd_lspci}
+    {"lspci", cmd_lspci},
+    {"arptest", cmd_arptest}
 };
 #define NUM_COMMANDS (sizeof(commands) / sizeof(commands[0]))
 
@@ -196,6 +199,81 @@ static void dispatch(const char *line){
     }
     print("unknown command : ");
     print(cmd);
+    print("\n");
+}
+
+static void cmd_arptest(void){
+    uint8_t frame[42];
+    uint8_t mac[6];
+    e1000_get_mac(mac);
+
+    // ---- Ethernet header (14 bytes) ----
+    for(int i = 0; i < 6; i++){          // 0-5: destination = broadcast
+        frame[i] = 0xFF;
+    }
+
+    for(int i = 6; i < 12; i++){         // 6-11: source = our MAC
+        frame[i] = mac[i - 6];
+    }
+
+    frame[12] = 0x08;                    // 12-13: ethertype = ARP (0x0806)
+    frame[13] = 0x06;
+
+    // ---- ARP message (28 bytes) ----
+    frame[14] = 0x00;
+    frame[15] = 0x01;  // hardware type = Ethernet
+    frame[16] = 0x08; 
+    frame[17] = 0x00;  // protocol type = IPv4
+    frame[18] = 6;                       // hardware address size
+    frame[19] = 4;                       // protocol address size
+    frame[20] = 0x00; 
+    frame[21] = 0x01;  // operation = request
+    
+    for(int i = 22; i < 28; i++){        // 22-27: sender MAC = ours
+        frame[i] = mac[i - 22];
+    }
+    frame[28] = 10; 
+    frame[29] = 0;       // 28-31: sender IP = 10.0.2.15
+    frame[30] = 2;  
+    frame[31] = 15;
+    for(int i = 32; i < 38; i++){        // 32-37: target MAC = unknown
+        frame[i] = 0x00;
+    }
+    frame[38] = 10; 
+    frame[39] = 0;       // 38-41: target IP = 10.0.2.2
+    frame[40] = 2;  
+    frame[41] = 2;
+
+    e1000_send(frame , 42);
+    print("ARP request sent\n");
+    
+    //poll the reply
+
+    uint8_t buf[2048]; //max len for receive/send
+    uint16_t len = 0;
+    for(volatile uint32_t tries = 0; tries < 50000000 && len == 0; tries++){
+        len = e1000_receive(buf);
+    }
+
+    if(len == 0){
+        print("no reply\n");
+        return;
+    }
+
+    char nbuf[16];
+    itoa(len , nbuf);
+    print("got frame, len ");
+    print(nbuf);
+    print("\n");
+
+
+    char hbuf[9];
+    print("bytes 0-41: ");
+    for(int i = 0; i < len && i < 42; i++){
+        itoa_hex(hbuf, buf[i]);
+        print(hbuf + 6); // last 2 hex digits = this byte
+        print(" ");
+    }
     print("\n");
 }
 

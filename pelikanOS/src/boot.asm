@@ -18,14 +18,14 @@ global stack_bottom
 global stack_top
 stack_bottom:
     resb 16384
-stack_top
+stack_top: ;needed the : just like stack_bottom
 
 section .text
 global _start
 extern kmain
 
 _start:
-    mov esp , stack_top;
+    mov esp , stack_top
     push ebx
     push eax
 

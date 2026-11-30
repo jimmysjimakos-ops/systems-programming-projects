@@ -36,7 +36,7 @@ static void RX_ring_init(){
     }
     //set up the descriptor array and allocate buffers (space) for each one
     RX_descriptor_array = (e1000_rx_desc_t *) frame;
-    memset(RX_descriptor_array , 0 , 4096);
+    memset((void *)frame , 0 , 4096);
     for(int i=0; i<32; i+=2){
         uint32_t base = (uint32_t) pmm_alloc_frame();
         if(base ==  0xFFFFFFFF){
@@ -68,7 +68,7 @@ static void TX_ring_init(){
     }
     //set up the descriptor array and allocate buffers (space) for each one
     TX_descriptor_array = (e1000_tx_desc_t *) frame;
-    memset(TX_descriptor_array , 0 , 4096);
+    memset((void *)frame , 0 , 4096);
     for(int i=0; i<32; i+=2){
         uint32_t base = (uint32_t) pmm_alloc_frame();
         if(base ==  0xFFFFFFFF){
@@ -121,7 +121,8 @@ void e1000_send(const uint8_t *data , uint16_t len){
 uint16_t e1000_receive(uint8_t *out){
     if(RX_descriptor_array[rx_cur].status & 1){
         uint16_t len = RX_descriptor_array[rx_cur].length;
-        memcpy((void *) out , (void *) (uint32_t) TX_descriptor_array[rx_cur].addr , len);
+        if(len > 2048) len = 2048;
+        memcpy((void *) out , (void *) (uint32_t) RX_descriptor_array[rx_cur].addr , len);
         RX_descriptor_array[rx_cur].status = 0;
         uint32_t done = rx_cur;
         rx_cur = (rx_cur + 1) % 32;
@@ -131,3 +132,9 @@ uint16_t e1000_receive(uint8_t *out){
         return 0;
     }
 } //check this whole func next
+
+void e1000_get_mac(uint8_t *buf){
+    for(int i=0; i<6; i++){
+        buf[i] = mac[i];
+    }
+}

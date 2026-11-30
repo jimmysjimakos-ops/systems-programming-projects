@@ -1,7 +1,7 @@
 all: kernel.bin
 
-kernel.bin:	linker.ld boot.o kernel.o gdt.o idt.o idt_asm.o pic.o gdt_asm.o isr.o isr_asm.o vga.o pmm.o string.o paging.o heap.o vmm.o itoa.o scheduler.o swtch.o mutex_lock.o keyboard.o shell.o clock.o pci.o
-	i686-linux-gnu-ld -T linker.ld -m elf_i386 boot.o kernel.o gdt.o gdt_asm.o idt.o idt_asm.o pic.o isr.o isr_asm.o vga.o pmm.o string.o paging.o heap.o vmm.o itoa.o scheduler.o swtch.o mutex_lock.o keyboard.o shell.o clock.o pci.o -o kernel.bin
+kernel.bin:	linker.ld boot.o kernel.o gdt.o idt.o idt_asm.o pic.o gdt_asm.o isr.o isr_asm.o vga.o pmm.o string.o paging.o heap.o vmm.o itoa.o scheduler.o swtch.o mutex_lock.o keyboard.o shell.o clock.o pci.o e1000.o
+	i686-linux-gnu-ld -T linker.ld -m elf_i386 boot.o kernel.o gdt.o gdt_asm.o idt.o idt_asm.o pic.o isr.o isr_asm.o vga.o pmm.o string.o paging.o heap.o vmm.o itoa.o scheduler.o swtch.o mutex_lock.o keyboard.o shell.o clock.o pci.o e1000.o -o kernel.bin
 
 boot.o: src/boot.asm
 	nasm -f elf32 src/boot.asm -o boot.o
@@ -72,6 +72,9 @@ clock.o:	src/clock.c
 pci.o:	src/pci.c
 	i686-linux-gnu-gcc -g -ffreestanding -Wall -Wextra -I include -c src/pci.c -o pci.o
 
+e1000.o:	src/e1000.c
+	i686-linux-gnu-gcc -g -ffreestanding -Wall -Wextra -I include -c src/e1000.c -o e1000.o
+
 iso: kernel.bin	
 	cp kernel.bin iso/boot/kernel.bin
 	grub-mkrescue -o pelikanos.iso iso
@@ -79,9 +82,12 @@ iso: kernel.bin
 run: iso
 	qemu-system-i386 -cdrom pelikanos.iso -netdev user,id=n0 -device e1000,netdev=n0
 
+rundump: iso
+	qemu-system-i386 -cdrom pelikanos.iso -netdev user,id=n0 -device e1000,netdev=n0 -object filter-dump,id=f0,netdev=n0,file=dump.pcap
+
 clean:	
-	rm -f boot.o kernel.o gdt.o gdt_asm.o idt.o idt_asm.o pic.o isr.o isr_asm.o vga.o pmm.o string.o paging.o heap.o vmm.o itoa.o scheduler.o swtch.o mutex_lock.o keyboard.o shell.o clock.o pci.o kernel.bin pelikanos.iso iso/boot/kernel.bin
+	rm -f boot.o kernel.o gdt.o gdt_asm.o idt.o idt_asm.o pic.o isr.o isr_asm.o vga.o pmm.o string.o paging.o heap.o vmm.o itoa.o scheduler.o swtch.o mutex_lock.o keyboard.o shell.o clock.o pci.o e1000.o kernel.bin pelikanos.iso iso/boot/kernel.bin dump.pcap
 
 debug: iso
-	qemu-system-i386 -cdrom pelikanos.iso -s -S &
+	qemu-system-i386 -cdrom pelikanos.iso -netdev user,id=n0 -device e1000,netdev=n0 -s -S &
 	gdb kernel.bin -ex "target remote localhost:1234"

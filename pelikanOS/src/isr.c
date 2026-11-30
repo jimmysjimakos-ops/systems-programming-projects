@@ -4,6 +4,7 @@
 #include "io.h" 
 #include "scheduler.h"
 #include "keyboard.h"
+#include "itoa.h"
 
 
 static const char *exception_names[] = {
