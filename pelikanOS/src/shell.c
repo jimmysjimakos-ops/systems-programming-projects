@@ -246,35 +246,6 @@ static void cmd_arptest(void){
 
     e1000_send(frame , 42);
     print("ARP request sent\n");
-    
-    //poll the reply
-
-    uint8_t buf[2048]; //max len for receive/send
-    uint16_t len = 0;
-    for(volatile uint32_t tries = 0; tries < 50000000 && len == 0; tries++){
-        len = e1000_receive(buf);
-    }
-
-    if(len == 0){
-        print("no reply\n");
-        return;
-    }
-
-    char nbuf[16];
-    itoa(len , nbuf);
-    print("got frame, len ");
-    print(nbuf);
-    print("\n");
-
-
-    char hbuf[9];
-    print("bytes 0-41: ");
-    for(int i = 0; i < len && i < 42; i++){
-        itoa_hex(hbuf, buf[i]);
-        print(hbuf + 6); // last 2 hex digits = this byte
-        print(" ");
-    }
-    print("\n");
 }
 
 void shell_run(){

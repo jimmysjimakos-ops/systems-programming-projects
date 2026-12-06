@@ -18,6 +18,7 @@
 #include "clock.h"
 #include "pci.h"
 #include "e1000.h"
+#include "network.h"
 
 
 mutex_t lock;
@@ -73,13 +74,14 @@ void kmain(uint32_t magic, void  *mboot_info){
 
     //remember , we build the ringbuf in order to safely capture the producers chars while the terminal(system) is busy with other tasks(i.g. ping)
     // kmain
-
+    //mutex_init(&lock);
+    
     keyboard_init();
     e1000_init();
-    //mutex_init(&lock);
     spawn_reaper();
     create_task(shell_run, 0 , 0);
     create_task(clock_thread, 1 , 0);
+    create_task(network_receive_thread , 2, 0);
 
     schedule();   
     
