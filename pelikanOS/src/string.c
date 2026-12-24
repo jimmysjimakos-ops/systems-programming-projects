@@ -22,3 +22,14 @@ int strcmp(const char *a, const char *b){
     }
     return (unsigned char)*a - (unsigned char)*b; 
 }
+
+int memcmp(const void *a, const void *b, uint32_t n){
+    const uint8_t *x = (const uint8_t *)a;
+    const uint8_t *y = (const uint8_t *)b;
+    for(uint32_t i = 0; i < n; i++){
+        if(x[i] != y[i]){
+            return x[i] - y[i];
+        }
+    }
+    return 0;
+}
