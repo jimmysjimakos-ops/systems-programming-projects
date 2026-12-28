@@ -6,7 +6,7 @@
 #include "pmm.h"
 #include "io.h"
 #include "pci.h"
-#include "e1000.h"
+#include "arp.h"
 
 typedef struct command{
     char *name;
@@ -43,6 +43,7 @@ static spawnable_t spawnables[] = {
 static char spawn_arg[129]; // spawn funcs argument
 static int next_spawn_id = 100;   // ids for spawned tasks sp they avoid clashing with fixed ones
 static char kill_arg[129]; // kill funcs argument
+static char arp_arg[129]; // arp argument for ip
 
 static void cmd_help(void);
 static void cmd_clear(void);
@@ -52,6 +53,7 @@ static void cmd_spawn(void);
 static void cmd_kill(void);
 static void cmd_lspci(void);
 static void cmd_arptest(void);
+static void cmd_arp(void);
 
 static command_t commands[] = {
     {"help" , cmd_help},
@@ -61,7 +63,8 @@ static command_t commands[] = {
     {"spawn", cmd_spawn},
     {"kill", cmd_kill},
     {"lspci", cmd_lspci},
-    {"arptest", cmd_arptest}
+    {"arptest", cmd_arptest},
+    {"arp" , cmd_arp}
 };
 #define NUM_COMMANDS (sizeof(commands) / sizeof(commands[0]))
 
@@ -165,6 +168,27 @@ static void cmd_lspci(){
     pci_scan();
 }
 
+static void cmd_arptest(void){
+    uint8_t ip[4] = {10 , 0 , 2 , 2};
+    arp_request(ip);
+    print("ARP(test) request sent\n");
+}
+
+static void cmd_arp(void){
+    if(arp_arg[0] == '\0'){
+        arp_print_cache();
+        return;
+    }
+
+    uint8_t ip[4];
+    if(!parse_ip(arp_arg, ip)){
+        print("invalid IP\n");
+        return;
+    }
+
+    arp_request(ip);
+}
+
 static void dispatch(const char *line){
     if(line[0] == '\0'){
         return;
@@ -178,19 +202,21 @@ static void dispatch(const char *line){
     }
     cmd[i] = '\0';
 
-    // skip the space(s), copy the rest into spawn_arg
+    // skip the space(s), copy the rest into all args
     uint32_t j = 0;
     if(line[i] == ' '){
         i++;   // skip the single separating space
         while(line[i] != '\0' && j < 128){
             spawn_arg[j] = line[i];
             kill_arg[j] = line[i];
+            arp_arg[j] = line[i];
             i++;
             j++;
         }
     }
     spawn_arg[j] = '\0'; // this and the starting at 0 index on each dispatch call ensures that spawn_arg is never REUSED WITH THE SAME CONTENTS 
     kill_arg[j] = '\0';
+    arp_arg[j] = '\0';
     for(uint32_t k = 0; k < NUM_COMMANDS; k++){
         if(strcmp(cmd, commands[k].name) == 0){
             commands[k].fn();
@@ -202,51 +228,7 @@ static void dispatch(const char *line){
     print("\n");
 }
 
-static void cmd_arptest(void){
-    uint8_t frame[42];
-    uint8_t mac[6];
-    e1000_get_mac(mac);
 
-    // ---- Ethernet header (14 bytes) ----
-    for(int i = 0; i < 6; i++){          // 0-5: destination = broadcast
-        frame[i] = 0xFF;
-    }
-
-    for(int i = 6; i < 12; i++){         // 6-11: source = our MAC
-        frame[i] = mac[i - 6];
-    }
-
-    frame[12] = 0x08;                    // 12-13: ethertype = ARP (0x0806)
-    frame[13] = 0x06;
-
-    // ---- ARP message (28 bytes) ----
-    frame[14] = 0x00;
-    frame[15] = 0x01;  // hardware type = Ethernet
-    frame[16] = 0x08; 
-    frame[17] = 0x00;  // protocol type = IPv4
-    frame[18] = 6;                       // hardware address size
-    frame[19] = 4;                       // protocol address size
-    frame[20] = 0x00; 
-    frame[21] = 0x01;  // operation = request
-    
-    for(int i = 22; i < 28; i++){        // 22-27: sender MAC = ours
-        frame[i] = mac[i - 22];
-    }
-    frame[28] = 10; 
-    frame[29] = 0;       // 28-31: sender IP = 10.0.2.15
-    frame[30] = 2;  
-    frame[31] = 15;
-    for(int i = 32; i < 38; i++){        // 32-37: target MAC = unknown
-        frame[i] = 0x00;
-    }
-    frame[38] = 10; 
-    frame[39] = 0;       // 38-41: target IP = 10.0.2.2
-    frame[40] = 2;  
-    frame[41] = 2;
-
-    e1000_send(frame , 42);
-    print("ARP request sent\n");
-}
 
 void shell_run(){
     asm volatile("sti");

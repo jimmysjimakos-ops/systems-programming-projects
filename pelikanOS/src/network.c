@@ -23,7 +23,7 @@ void ethernet_handle(uint8_t *buf , uint16_t len){
     if(type == 0x0806){
         arp_handle(buf + 14, len - 14);
     }else if(type == 0x0800){
-        ipv4_handle(buf + 14, len - 14);
+        //ipv4_handle(buf + 14, len - 14);
     }
 
 }

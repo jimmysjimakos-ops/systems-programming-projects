@@ -33,3 +33,28 @@ int memcmp(const void *a, const void *b, uint32_t n){
     }
     return 0;
 }
+
+int parse_ip(const char *s, uint8_t *out){
+    int part = 0;          // which of the 4 numbers we're on
+    int value = 0;         // the number being built
+    int digits = 0;        // digits seen in the current number
+
+    for(int i = 0; ; i++){
+        char c = s[i];
+        if(c >= '0' && c <= '9'){
+            value = value * 10 + (c - '0');
+            digits++;
+            if(value > 255 || digits > 3) return 0;   // too big for a byte
+        }else if(c == '.' || c == '\0'){
+            if(digits == 0 || part > 3) return 0;     // empty part ("10..2") or too many parts
+            out[part] = (uint8_t)value;
+            part++;
+            value = 0;
+            digits = 0;
+            if(c == '\0') break;
+        }else{
+            return 0;                                 // anything else is invalid
+        }
+    }
+    return part == 4;                                 // exactly 4 parts
+}
